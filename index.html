@@ -52,7 +52,10 @@ input,textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px s
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
 #al{position:fixed;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top,0px));z-index:30;background:var(--ac2);color:#3a2a00;border-radius:14px;padding:12px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #al .ar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:600}
-#al .ghost{width:100%;color:#3a2a00;border-color:#3a2a0055;padding:8px}
+#al .ghost{width:auto;color:#3a2a00;border-color:#3a2a0055;padding:8px 12px}
+#al .ait{background:rgba(255,255,255,.32);border-radius:10px;padding:10px;margin-top:8px}
+#al .atitle{display:block;font-size:18px;font-weight:700;line-height:1.25}
+#al .asub{font-size:14px;font-weight:500;opacity:.88;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(144px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:999px;z-index:40;max-width:90%}
 header{flex-wrap:wrap;background:linear-gradient(135deg,#5b3df0,#b04df0);color:#fff;border-radius:0 0 24px 24px;padding:14px 16px 16px;box-shadow:0 8px 20px rgba(91,61,240,.35)}
 .hl{display:flex;flex-direction:column}.hl small{opacity:.85}
@@ -131,11 +134,9 @@ header{flex-wrap:wrap;background:linear-gradient(135deg,#5b3df0,#b04df0);color:#
 .dd summary::-webkit-details-marker{display:none}
 .dl{padding:0 12px 10px;font-size:14px;color:var(--mu)}
 .dl div{margin-top:4px}
-#al .ar>span:first-child{flex:1;min-width:0}
-#al .ab{display:flex;gap:6px;flex:none}
-#al .ab .ghost{width:auto;padding:9px 12px}
+#al .ab{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:flex-start}
+#al .ab .sm,#al .ab .ghost{flex:1;min-width:80px;text-align:center}
 .lk{text-decoration:underline;text-underline-offset:3px}
-#al .ab{flex-wrap:wrap;max-width:62%;justify-content:flex-end}
 </style></head>
 <body>
 <div id="app">
@@ -161,8 +162,17 @@ const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const vib=p=>{try{if(!navigator.vibrate)return;if(Array.isArray(p)){const tot=p.reduce((a,b)=>a+b,0);if(tot>=4500){navigator.vibrate([900,200,900,200,900,200,900,200,600]);return}}navigator.vibrate(p)}catch(e){}};
+const vib5s=()=>{try{if(navigator.vibrate)navigator.vibrate([900,200,900,200,900,200,900,200,600])}catch(e){}};
 
+const taskLines=t=>{
+  if(t.k==='list'&&Array.isArray(t.items)&&t.items.length){
+    return t.items.map(x=>x.t.trim()).filter(Boolean);
+  }
+  return String(t.b||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+};
+const firstLine=t=>{const L=taskLines(t);return L.length?L[0]:''};
+const fullLinesText=t=>{const L=taskLines(t);return L.length?L.join('\n'):''};
 const Push={
   async req(){
     try{
@@ -172,20 +182,36 @@ const Push={
     try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
   },
   idNum(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)||1},
+  buildNotif(t,atDate){
+    const title=(t.t||'Задача без названия')+(t.tm?' · '+t.tm:'');
+    const line1=firstLine(t);
+    const full=fullLinesText(t);
+    const body=line1||('Задачник · Напоминание');
+    const largeBody=full||body;
+    return {
+      id:this.idNum(t.id),
+      title,
+      body,
+      largeBody,
+      summaryText:'Задачник',
+      schedule:{at:atDate},
+      smallIcon:'ic_launcher'
+    };
+  },
   async fire(t){
-    const title='Задачник · Напоминание',body=(t.t||'Задача без названия')+(t.tm?' ('+t.tm+')':''),nid=this.idNum(t.id);
+    const nid=this.idNum(t.id),item=this.buildNotif(t,new Date(Date.now()+400));
     try{
       const LN=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;
       if(LN){
         await this.req();
-        await LN.schedule({notifications:[{id:nid,title,body,schedule:{at:new Date(Date.now()+400)},smallIcon:'ic_launcher'}]});
+        await LN.schedule({notifications:[item]});
         return;
       }
     }catch(e){}
     try{
       if('Notification' in window){
         if(Notification.permission==='default')await Notification.requestPermission();
-        if(Notification.permission==='granted')new Notification(title,{body,tag:'task-'+t.id});
+        if(Notification.permission==='granted')new Notification(item.title,{body:item.largeBody||item.body,tag:'task-'+t.id});
       }
     }catch(e){}
   },
@@ -201,7 +227,7 @@ const Push={
         const dt=t.d||t.dl;if(!dt)return;
         const tm=t.tm||(t.dl&&!t.d?'09:00':'');if(!tm)return;
         const at=new Date(dt+'T'+tm+':00').getTime();
-        if(at>now)list.push({id:this.idNum(t.id),title:'Задачник · Напоминание',body:t.t||'Задача без названия',schedule:{at:new Date(at)},smallIcon:'ic_launcher'});
+        if(at>now)list.push(this.buildNotif(t,new Date(at)));
       });
       if(list.length)await LN.schedule({notifications:list});
     }catch(e){}
@@ -517,7 +543,7 @@ const shopHTML=()=>goalCard()+shieldCard()+'<h4>Награды за монеты
 function alertHTML(){
   const el=$('#al'),l=[...new Set(due)].map(id=>S.tasks.find(t=>t.id===id)).filter(Boolean);
   el.hidden=!l.length||!!edId;if(!l.length){alOpen=false;return}
-  el.innerHTML=`<div class="ar"><span>⏰ У вас есть просроченные задачи (${l.length})</span><button class="sm" style="${l.length===1?'display:none':''}" data-a="altog">${alOpen?'Скрыть ▴':'Показать ▾'}</button></div>`+(alOpen||l.length===1?l.map(t=>`<div class="ar"><span class="lk" data-a="open" data-id="${t.id}">${esc(t.t||'Без названия')}${t.dl&&!t.d?' ⏳':''}</span><span class="ab"><button class="sm" data-a="tog" data-id="${t.id}">Сделано</button><button class="ghost" data-a="alater" data-id="${t.id}">Позже</button>${t.d?`<button class="ghost" data-a="tmr" data-id="${t.id}">Завтра</button>`:''}</span></div>`).join(''):'');
+  el.innerHTML=`<div class="ar"><span>⏰ У вас есть просроченные задачи (${l.length})</span><button class="sm" style="${l.length===1?'display:none':''}" data-a="altog">${alOpen?'Скрыть ▴':'Показать ▾'}</button></div>`+(alOpen||l.length===1?l.map(t=>{const f1=firstLine(t);return `<div class="ait"><span class="atitle lk" data-a="open" data-id="${t.id}">${esc(t.t||'Без названия')}${t.dl&&!t.d?' ⏳':''}</span>${f1?`<div class="asub">${esc(f1)}</div>`:''}<div class="ab"><button class="sm" data-a="tog" data-id="${t.id}">Сделано</button><button class="ghost" data-a="alater" data-id="${t.id}">Позже</button>${t.d?`<button class="ghost" data-a="tmr" data-id="${t.id}">Завтра</button>`:''}</span></div></div>`}).join(''):'');
 }
 function render(){
   head();
@@ -594,7 +620,7 @@ function tick(){
   const today=ymd(new Date()),n=nowHM();let ch=settle();
   S.tasks.forEach(t=>{if(t.done)return;let hit=false;if(!t.fired&&t.tm&&t.d===today&&t.tm<=n){t.fired=true;ch=true;hit=true;if(!due.includes(t.id))due.push(t.id)}if(t.dl&&!t.d&&t.dl===today&&t.dw!==t.dl&&n>=(t.tm||'09:00')){t.dw=t.dl;ch=true;hit=true;if(!due.includes(t.id))due.push(t.id)}if(t.snz&&Date.now()>=t.snz){t.snz=0;ch=true;hit=true;if(!due.includes(t.id))due.push(t.id)}if(hit)Push.fire(t)});
   due=[...new Set(due)].filter(id=>S.tasks.some(t=>t.id===id&&!t.done));
-  if(due.length)vib([400,150,400,150,800]);
+  if(due.length)vib5s();
   if(ch)save();else alertHTML();
   popSum();
 }
