@@ -32,7 +32,7 @@ jobs:
       - name: Build Android project
         run: |
           npm install
-          npx cap init "Квест-планер" com.quest.planner --web-dir=www
+          npx cap init "Задачник" com.zadachnik.app --web-dir=www
           npx cap add android
           npx cap sync android
 
@@ -43,5 +43,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Quest-Planner-APK
+          name: Zadachnik-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
