@@ -1,7 +1,10 @@
 {
-  "name": "quest-planner",
+  "name": "zadachnik",
   "version": "1.0.0",
   "private": true,
+  "dependencies": {
+    "@capacitor/local-notifications": "^6.0.0"
+  },
   "devDependencies": {
     "@capacitor/cli": "^6.0.0",
     "@capacitor/core": "^6.0.0",
